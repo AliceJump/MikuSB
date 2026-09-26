@@ -29,6 +29,7 @@ public class MikuSB
         var time = DateTime.Now;
         IConsole.InitConsole();
         LoaderManager.InitConfig();
+        ShowAntiScamWarning();
         if (await UpdateService.TryStartSelfUpdateAsync())
             return;
 
@@ -80,6 +81,7 @@ public class MikuSB
     }
 
     #region Exit
+
     private static void TryRunStartupGame(string[] args)
     {
         if (!args.Any(x => string.Equals(x, "-game", StringComparison.OrdinalIgnoreCase)))
@@ -168,4 +170,3 @@ public class MikuSB
 
     # endregion
 }
-

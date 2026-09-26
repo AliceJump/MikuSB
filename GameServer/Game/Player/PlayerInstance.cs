@@ -1,5 +1,6 @@
 using Google.Protobuf;
 using MikuSB.Data;
+using MikuSB.Data.Excel;
 using MikuSB.Database;
 using MikuSB.Database.Account;
 using MikuSB.Database.Inventory;
@@ -9,6 +10,10 @@ using MikuSB.GameServer.Command;
 using MikuSB.GameServer.Game.Character;
 using MikuSB.GameServer.Game.Inventory;
 using MikuSB.GameServer.Game.Lineup;
+using MikuSB.GameServer.Game.Quest;
+using MikuSB.GameServer.Game.Reward;
+using MikuSB.GameServer.Game.Riki;
+using MikuSB.GameServer.Game.Rogue3D;
 using MikuSB.GameServer.Server;
 using MikuSB.Proto;
 using MikuSB.TcpSharp;
@@ -19,8 +24,6 @@ namespace MikuSB.GameServer.Game.Player;
 
 public class PlayerInstance(PlayerGameData data)
 {
-    private const uint BootstrapLevel = 80;
-
     #region Property
     public Connection? Connection { get; set; }
 
@@ -33,10 +36,20 @@ public class PlayerInstance(PlayerGameData data)
 
     #region Data & Manager
 
-    public PlayerGameData Data { get; set; } = data;
+    public PlayerGameData Data { get; } = data;
+    public PlayerAttributes Attributes { get; } = new(data);
     public CharacterManager CharacterManager { get; set; } = null!;
     public InventoryManager InventoryManager { get; set; } = null!;
     public LineupManager LineupManager { get; set; } = null!;
+    public QuestManager QuestManager { get; set; } = null!;
+    public RewardManager RewardManager { get; set; } = null!;
+    public RikiManager RikiManager { get; set; } = null!;
+    public Rogue3DManager Rogue3DManager { get; set; } = null!;
+
+    private QuestLevelType ActiveLevelType { get; set; }
+    private uint ActiveLevelId { get; set; }
+    private uint ActiveLevelSeed { get; set; }
+    public uint ActiveLevelTeamId { get; private set; }
 
     #endregion
 
@@ -52,7 +65,35 @@ public class PlayerInstance(PlayerGameData data)
         var t = Task.Run(async () =>
         {
             await InitialPlayerManager();
-            await InitializeAllDatabaseData();
+            foreach (var skinCard in GameData.CardSkinData.Values)
+            {
+                await InventoryManager.AddSkinItem((ItemTypeEnum)skinCard.Genre, skinCard.Detail, skinCard.Particular, skinCard.Level, false);
+            }
+            foreach (var ar in GameData.ArItemData.Values)
+            {
+                await InventoryManager.AddArItem((ItemTypeEnum)ar.Genre, ar.Detail, ar.Particular, ar.Level, false);
+            }
+            foreach (var manifest in GameData.ManifestationData.Values)
+            {
+                await InventoryManager.AddManifestationItem((ItemTypeEnum)manifest.Genre, manifest.Detail, manifest.Particular, manifest.Level, false);
+            }
+            foreach (var card in GameData.CardData.Values)
+            {
+                await CharacterManager.AddCharacter((ItemTypeEnum)card.Genre, card.Detail, card.Particular, card.Level, sendPacket:false);
+            }
+            foreach (var supplies in GameData.AllSuppliesData)
+            {
+                await InventoryManager.AddSuppliesItem(supplies, 90000, false);
+            }
+
+            var selected = CharacterManager.CharacterData.Characters
+                .OrderBy(_ => Guid.NewGuid())
+                .Take(3)
+                .Select(x => x.Guid)
+                .ToList();
+
+            await LineupManager.UpdateLineup(1, selected[0], selected[1], selected[2],false);
+
         });
         t.Wait();
 
@@ -65,6 +106,10 @@ public class PlayerInstance(PlayerGameData data)
         InventoryManager = new InventoryManager(this);
         LineupManager = new LineupManager(this);
         CharacterManager = new CharacterManager(this);
+        QuestManager = new QuestManager(this);
+        RewardManager = new RewardManager(this);
+        RikiManager = new RikiManager(this);
+        Rogue3DManager = new Rogue3DManager(this);
 
         await Task.CompletedTask;
     }
@@ -80,7 +125,6 @@ public class PlayerInstance(PlayerGameData data)
     public async ValueTask OnEnterGame()
     {
         if (!Initialized) await InitialPlayerManager();
-        if (ShouldBackfillAllDatabaseData()) await InitializeAllDatabaseData();
         Data.EnsureDisplayName();
         await CharacterManager.RepairCharacterWeapons();
         await EnsureSupplies();
@@ -119,117 +163,6 @@ public class PlayerInstance(PlayerGameData data)
     }
 
     #endregion
-
-    private bool ShouldBackfillAllDatabaseData()
-    {
-        if (CharacterManager.CharacterData.Characters.Count > 0)
-            return false;
-
-        var inventoryData = InventoryManager.InventoryData;
-        return inventoryData.Items.Count == 0
-               && inventoryData.Weapons.Count == 0
-               && inventoryData.Skins.Count == 0
-               && inventoryData.SupportCards.Count == 0;
-    }
-
-    private async ValueTask InitializeAllDatabaseData()
-    {
-        foreach (var weapon in GameData.WeaponData.Values)
-        {
-            if (weapon.Level <= 0)
-                continue;
-
-            await InventoryManager.AddWeaponItem((ItemTypeEnum)weapon.Genre, weapon.Detail, weapon.Particular,
-                weapon.Level, BootstrapLevel, false);
-        }
-        foreach (var supportCard in GameData.SupportCardData)
-        {
-            if (supportCard.Level <= 0)
-                continue;
-
-            await InventoryManager.AddSupportCardItem(supportCard.Detail, supportCard.Particular, supportCard.Level, BootstrapLevel, false);
-        }
-        foreach (var weaponSkin in GameData.WeaponSkinData.Values)
-        {
-            if (weaponSkin.Level <= 0)
-                continue;
-
-            await InventoryManager.AddWeaponSkinItem((ItemTypeEnum)weaponSkin.Genre, weaponSkin.Detail, weaponSkin.Particular, weaponSkin.Level, false);
-        }
-        foreach (var skinCard in GameData.CardSkinData.Values)
-        {
-            if (skinCard.Level <= 0)
-                continue;
-
-            await InventoryManager.AddSkinItem((ItemTypeEnum)skinCard.Genre, skinCard.Detail, skinCard.Particular, skinCard.Level, false);
-        }
-        foreach (var profile in GameData.ProfileData.Values)
-        {
-            if (profile.Level <= 0)
-                continue;
-
-            await InventoryManager.AddProfileItem((ItemTypeEnum)profile.Genre, profile.Detail, profile.Particular, profile.Level, false);
-        }
-        foreach (var skinPart in GameData.CardSkinPartsData.Values)
-        {
-            if (skinPart.Level <= 0)
-                continue;
-
-            await InventoryManager.AddSkinPartItem((ItemTypeEnum)skinPart.Genre, skinPart.Detail, skinPart.Particular, skinPart.Level, false);
-        }
-        foreach (var callItem in GameData.CallItemData.Values)
-        {
-            if (callItem.Level <= 0)
-                continue;
-
-            await InventoryManager.AddCallItem((ItemTypeEnum)callItem.Genre, callItem.Detail, callItem.Particular, callItem.Level, false);
-        }
-        foreach (var weaponPart in GameData.WeaponPartsData.Values)
-        {
-            if (weaponPart.Level <= 0)
-                continue;
-
-            await InventoryManager.AddWeaponPartItem((ItemTypeEnum)weaponPart.Genre, weaponPart.Detail, weaponPart.Particular, weaponPart.Level, false);
-        }
-        foreach (var furniture in GameData.DormGiftData.Values)
-        {
-            if (furniture.Level <= 0)
-                continue;
-
-            await InventoryManager.AddHouseFurnitureItem((ItemTypeEnum)furniture.Genre, furniture.Detail, furniture.Particular, furniture.Level, false);
-        }
-        foreach (var ar in GameData.ArItemData.Values)
-        {
-            await InventoryManager.AddArItem((ItemTypeEnum)ar.Genre, ar.Detail, ar.Particular, ar.Level, false);
-        }
-        foreach (var manifest in GameData.ManifestationData.Values)
-        {
-            await InventoryManager.AddManifestationItem((ItemTypeEnum)manifest.Genre, manifest.Detail, manifest.Particular, manifest.Level, false);
-        }
-        foreach (var card in GameData.CardData.Values)
-        {
-            var character = await CharacterManager.AddCharacter((ItemTypeEnum)card.Genre, card.Detail, card.Particular, card.Level, sendPacket: false);
-            if (character == null)
-                continue;
-
-            character.Level = BootstrapLevel;
-        }
-        foreach (var supplies in GameData.AllSuppliesData)
-        {
-            await InventoryManager.AddSuppliesItem(supplies, 90000, false);
-        }
-
-        if (!LineupManager.LineupData.LineupInfo.ContainsKey(1))
-        {
-            var selected = CharacterManager.CharacterData.Characters
-                .OrderBy(_ => Guid.NewGuid())
-                .Take(3)
-                .Select(x => x.Guid)
-                .ToList();
-            if (selected.Count == 3)
-                await LineupManager.UpdateLineup(1, selected[0], selected[1], selected[2], false);
-        }
-    }
 
     #region Actions
     public async ValueTask OnHeartBeat()
@@ -295,6 +228,7 @@ public class PlayerInstance(PlayerGameData data)
             Subchannel = "gm",
             Name = displayName,
             Level = Data.Level,
+            Exp = (uint)Math.Max(0, Data.Exp),
             Sex = Data.Gender,
             Vigor = Data.Vigor,
             Solutions = { LineupManager.LineupData.LineupInfo.Values.Select(x => x.ToProto()) },
@@ -309,26 +243,10 @@ public class PlayerInstance(PlayerGameData data)
         {
             foreach (var card in InventoryManager.InventoryData.SupportCards.Values) proto.Items.Add(card.ToProto());
         }
-        foreach (var x in Data.Attrs)
-        {
-            uint gid = x.Gid;
-            uint sid = x.Sid;
-            uint val = x.Val;
+        Attributes.SyncTo(proto);
 
-            if (gid == 0)
-            {
-                proto.Attrs[sid] = val;
-                continue;
-            }
-
-            proto.Attrs[ToPackedAttrKey(gid, sid)] = val;   
-            proto.Attrs[ToShiftedAttrKey(gid, sid)] = val;
-        }
-
-        foreach (var x in Data.StrAttrs)
-        {
-            proto.StrAttrs[ToShiftedAttrKey(x.Gid, x.Sid)] = x.Val;
-        }
+        foreach (var attr in Attributes.AllStrings)
+            Attributes.SyncTo(proto, attr);
 
         foreach (var (key, value) in BuildMoneySync())
         {
@@ -358,39 +276,14 @@ public class PlayerInstance(PlayerGameData data)
 
     public void SetStrAttr(uint gid, uint sid, string value)
     {
-        var attr = Data.StrAttrs.FirstOrDefault(x => x.Gid == gid && x.Sid == sid);
-        if (attr == null)
-        {
-            attr = new PlayerStrAttr
-            {
-                Gid = gid,
-                Sid = sid
-            };
-            Data.StrAttrs.Add(attr);
-        }
-
-        attr.Val = value;
-    }
-
-    public uint ToPackedAttrKey(uint gid, uint sid)
-    {
-        if (gid == 0)
-            return sid;
-
-        return (gid * 10000) + sid;
-    }
-
-    public uint ToShiftedAttrKey(uint gid, uint sid)
-    {
-        if (gid == 0)
-            return sid;
-
-        return (gid << 16) | sid;
+        Attributes.SetString(gid, sid, value);
     }
 
     public Dictionary<string, int> BuildMoneySync()
     {
-        var currentMoney = (int)Math.Min(int.MaxValue, GetAttrValue(1, 3));
+        var currentMoney = (int)Math.Min(
+            int.MaxValue,
+            GetAttrValue(AttrIds.Currency.GroupId, AttrIds.Currency.GetSid(AttrIds.Currency.Money)));
         var sync = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
             ["."] = currentMoney,
@@ -401,17 +294,79 @@ public class PlayerInstance(PlayerGameData data)
         return sync;
     }
 
+    public void BeginLevelSession(QuestLevelType levelType, uint levelId, uint seed, uint teamId = 0)
+    {
+        ActiveLevelType = levelType;
+        ActiveLevelId = levelId;
+        ActiveLevelSeed = seed;
+        ActiveLevelTeamId = teamId;
+    }
+
+    public bool IsLevelSession(QuestLevelType levelType, uint levelId, uint seed) =>
+        ActiveLevelType == levelType && ActiveLevelId == levelId && ActiveLevelSeed == seed;
+
+    public IReadOnlyList<PlayerLevelExcel> AddPlayerExperience(uint amount, NtfSyncPlayer sync)
+    {
+        if (amount == 0)
+            return [];
+
+        if (Data.Level == 0)
+            Data.Level = 1;
+
+        var leveledUp = new List<PlayerLevelExcel>();
+        var totalExp = (ulong)Math.Max(0, Data.Exp) + amount;
+        while (GameData.PlayerLevelData.TryGetValue(Data.Level, out var currentLevel) &&
+               currentLevel.MaxExp > 0 &&
+               totalExp >= currentLevel.MaxExp &&
+               GameData.PlayerLevelData.ContainsKey(Data.Level + 1))
+        {
+            totalExp -= currentLevel.MaxExp;
+            Data.Level++;
+            if (GameData.PlayerLevelData.TryGetValue(Data.Level, out var newLevel))
+                leveledUp.Add(newLevel);
+        }
+
+        Data.Exp = (int)Math.Min(int.MaxValue, totalExp);
+        sync.Core[(uint)PlayerCoreAttribute.Level] = Data.Level;
+        sync.Core[(uint)PlayerCoreAttribute.Exp] = (uint)Data.Exp;
+        return leveledUp;
+    }
+
+    public void AddCurrency(uint moneyType, uint amount, NtfSyncPlayer sync)
+    {
+        if (amount == 0)
+            return;
+
+        if (moneyType == AttrIds.Currency.Vigor)
+        {
+            Data.Vigor = Math.Min(uint.MaxValue - Data.Vigor, amount) + Data.Vigor;
+            sync.Core[(uint)PlayerCoreAttribute.Vigor] = Data.Vigor;
+            return;
+        }
+
+        var sid = AttrIds.Currency.GetSid(moneyType);
+        var attr = Attributes.Add(AttrIds.Currency.GroupId, sid, amount);
+        Attributes.SyncTo(sync, attr);
+        if (moneyType == AttrIds.Currency.Money)
+        {
+            foreach (var (key, value) in BuildMoneySync())
+                sync.Money[key] = value;
+        }
+    }
+
     private uint GetAttrValue(uint gid, uint sid)
     {
-        return Data.Attrs.FirstOrDefault(x => x.Gid == gid && x.Sid == sid)?.Val ?? 0;
+        return Attributes.GetValue(gid, sid);
     }
 
     public void BuildPlayerAttr(bool additional = false)
     {
+        QuestManager.MigrateChapterStarAwardMasks();
+        QuestManager.RemoveLegacyLevelUnlocks();
+        RikiManager.EnsureOwnedItemsUnlocked();
+
         var bootstrapAttrs = BuildLobbyBootstrapAttrs().ToList();
         if (additional) bootstrapAttrs.AddRange(BuildGirlFurnitureAttrs());
-        var existingAttrs = Data.Attrs
-            .ToDictionary(x => (x.Gid, x.Sid));
         var seenAttrs = new HashSet<(uint Gid, uint Sid)>();
 
         foreach (var (gid, sid, value) in bootstrapAttrs)
@@ -419,7 +374,8 @@ public class PlayerInstance(PlayerGameData data)
             if (!seenAttrs.Add((gid, sid)))
                 continue;
 
-            if (existingAttrs.TryGetValue((gid, sid), out var attr))
+            var attr = Attributes.Get(gid, sid);
+            if (attr != null)
             {
                 if (attr.Val < value)
                     attr.Val = value;
@@ -427,15 +383,7 @@ public class PlayerInstance(PlayerGameData data)
                 continue;
             }
 
-            var newAttr = new PlayerAttr
-            {
-                Gid = gid,
-                Sid = sid,
-                Val = value
-            };
-
-            Data.Attrs.Add(newAttr);
-            existingAttrs[(gid, sid)] = newAttr;
+            Attributes.Set(gid, sid, value);
         }
     }
 

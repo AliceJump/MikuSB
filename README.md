@@ -5,7 +5,7 @@ Languages: English | [中文](docs/user/README_zh.md) | [日本語](docs/user/RE
 <strong>MikuSB</strong> is a server emulator of a certain dungeon anime game.
 `SdkServer`, `GameServer`, and an optional local HTTP/HTTPS proxy are started from a single `net10.0` application.
 
-[Discord](https://discord.gg/aMwCu9JyUR)
+[Discord](https://discord.gg/6MvWY774hX)
 
 ## Documentation
 
@@ -13,6 +13,12 @@ Languages: English | [中文](docs/user/README_zh.md) | [日本語](docs/user/RE
 - [Usage guide](docs/user/usage/USAGE_en.md)
 - [Command guide](docs/user/commands/COMMAND_GUIDE_en.md)
 - [Command target notes](docs/user/commands/COMMAND_TARGET_en.md)
+
+## Scam Warning
+
+MikuSB is completely free and open source.
+If anyone sold you this server or charged money to provide it, that was a scam.
+Request a refund immediately and report the seller to us on Discord with any relevant proof or purchase details.
 
 ## Scam Warning
 
@@ -116,6 +122,9 @@ For publish commands and generated data details, see the [usage guide](docs/user
 - [Naruse](https://github.com/DevilProMT)
 - [Kei-Luna](https://github.com/Kei-Luna)
 
+## License
+This repository is licensed under the [MIT License](LICENSE).
+
 ## Notes on use
 
 This software is intended for research and testing purposes in a local environment.
@@ -129,4 +138,4 @@ MikuSB was developed for educational and research purposes.
 - This repository does not include any copyrighted game assets, binaries, or master data.
 - Use this software at your own risk. The authors assume no responsibility for any damages or legal consequences resulting from its use.
 
-If you are a rights holder and have any concerns regarding this software, please contact `devilpromt` or `kei_luna` on Discord.
+If you are a rights holder and have any concerns regarding this software, please contact `devilpromt` or `kei_luna_re` on Discord.
