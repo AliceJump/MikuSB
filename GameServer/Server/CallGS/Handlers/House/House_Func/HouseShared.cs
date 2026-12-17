@@ -47,6 +47,18 @@ internal static class HouseRequestScript
 
     internal static string Success(JsonObject? extra = null) => CreateSuccessObject(extra).ToJsonString();
 
+    // Claim-all style requests expect an award table in the response; omitting it makes the
+    // client iterate a nil table and take down the connection. The reward configs for these
+    // mini-games are not loaded server-side, so return a valid, empty award list.
+    internal static string SuccessWithEmptyAwards(string funcName)
+    {
+        var response = CreateSuccessObject();
+        response["FuncName"] = funcName;
+        foreach (var key in new[] { "tbAward", "tbRewards", "tbAwards" })
+            response[key] = new JsonArray();
+        return response.ToJsonString();
+    }
+
     internal static JsonObject CreateSuccessObject(JsonObject? extra = null)
     {
         var response = new JsonObject

@@ -48,8 +48,7 @@ public class PubGameGetReward : IHouseFuncHandler
 {
     public Task<CallGSResult> Handle(CallGSContext context, string param)
     {
-        var rsp = new JsonObject { ["FuncName"] = "PubGameGetReward" };
-        return Task.FromResult(CallGSResult.Ok(rsp.ToJsonString()));
+        return Task.FromResult(CallGSResult.Ok(HouseRequestScript.SuccessWithEmptyAwards("PubGameGetReward")));
     }
 }
 
@@ -58,8 +57,7 @@ public class PubGameGetAchReward : IHouseFuncHandler
 {
     public Task<CallGSResult> Handle(CallGSContext context, string param)
     {
-        var rsp = new JsonObject { ["FuncName"] = "PubGameGetAchReward" };
-        return Task.FromResult(CallGSResult.Ok(rsp.ToJsonString()));
+        return Task.FromResult(CallGSResult.Ok(HouseRequestScript.SuccessWithEmptyAwards("PubGameGetAchReward")));
     }
 }
 

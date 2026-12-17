@@ -220,8 +220,7 @@ public class ArcadeGameGetLevelReward : IHouseFuncHandler
 {
     public Task<CallGSResult> Handle(CallGSContext context, string param)
     {
-        var rsp = new JsonObject { ["FuncName"] = "ArcadeGameGetLevelReward" };
-        return Task.FromResult(CallGSResult.Ok(HouseRequestScript.Success(rsp)));
+        return Task.FromResult(CallGSResult.Ok(HouseRequestScript.SuccessWithEmptyAwards("ArcadeGameGetLevelReward")));
     }
 }
 
@@ -230,7 +229,6 @@ public class ArcadeGameGetAchReward : IHouseFuncHandler
 {
     public Task<CallGSResult> Handle(CallGSContext context, string param)
     {
-        var rsp = new JsonObject { ["FuncName"] = "ArcadeGameGetAchReward" };
-        return Task.FromResult(CallGSResult.Ok(HouseRequestScript.Success(rsp)));
+        return Task.FromResult(CallGSResult.Ok(HouseRequestScript.SuccessWithEmptyAwards("ArcadeGameGetAchReward")));
     }
 }

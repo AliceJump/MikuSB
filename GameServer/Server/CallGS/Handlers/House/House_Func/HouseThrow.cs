@@ -99,8 +99,7 @@ public class ThrowGameGetLevelReward : IHouseFuncHandler
 {
     public Task<CallGSResult> Handle(CallGSContext context, string param)
     {
-        var rsp = new JsonObject { ["FuncName"] = "ThrowGameGetLevelReward" };
-        return Task.FromResult(CallGSResult.Ok(HouseRequestScript.Success(rsp)));
+        return Task.FromResult(CallGSResult.Ok(HouseRequestScript.SuccessWithEmptyAwards("ThrowGameGetLevelReward")));
     }
 }
 
@@ -109,7 +108,6 @@ public class ThrowGameGetAchReward : IHouseFuncHandler
 {
     public Task<CallGSResult> Handle(CallGSContext context, string param)
     {
-        var rsp = new JsonObject { ["FuncName"] = "ThrowGameGetAchReward" };
-        return Task.FromResult(CallGSResult.Ok(HouseRequestScript.Success(rsp)));
+        return Task.FromResult(CallGSResult.Ok(HouseRequestScript.SuccessWithEmptyAwards("ThrowGameGetAchReward")));
     }
 }
